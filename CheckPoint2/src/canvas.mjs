@@ -19,6 +19,7 @@ let clock = 0; // the drawing's time, in tenths of a second, in [0, endClock]
 let lastTs = 0;
 let running = false;
 let framesWithoutCanvas = 0;
+let glowEnabled = false;
 
 const TENTHS_PER_SECOND = 10;
 // How many frames (about 10 seconds' worth) to wait for the canvas to appear
@@ -73,6 +74,18 @@ export function setSpeed(r) {
 // Jump the animation back to the start (empty canvas).
 export function resetClock() {
   clock = 0;
+}
+
+export function setGlow(enabled) {
+  glowEnabled = Boolean(enabled);
+}
+
+export function cos(rad) {
+  return Math.cos(rad);
+}
+
+export function sin(rad) {
+  return Math.sin(rad);
 }
 
 function frame(ts) {
@@ -184,6 +197,12 @@ function drawUpToU(p, u) {
   }
   ctx.lineWidth = p.thickness;
   ctx.strokeStyle = p.color;
+  if (glowEnabled) {
+    ctx.shadowBlur = 14;
+    ctx.shadowColor = p.color;
+  } else {
+    ctx.shadowBlur = 0;
+  }
   ctx.stroke();
 }
 

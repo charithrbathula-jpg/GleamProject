@@ -81,6 +81,26 @@ fn functions() -> List(RefEntry) {
     ),
     RefEntry("Line(start: Point, end: Point)", "a straight-line shape"),
     RefEntry(
+      "Circle(center: Point, radius: Int)",
+      "a circle centered at `center` with the given `radius`",
+    ),
+    RefEntry(
+      "Polygon(center: Point, radius: Int, sides: Int, rotation: Int)",
+      "a regular polygon with `sides` (>= 3) rotated by `rotation` degrees",
+    ),
+    RefEntry(
+      "ColorLine(start: Point, end: Point, hue: Int)",
+      "a straight line colored by HSL hue (0..360)",
+    ),
+    RefEntry(
+      "ColorCircle(center: Point, radius: Int, hue: Int)",
+      "a circle colored by HSL hue (0..360)",
+    ),
+    RefEntry(
+      "ColorPolygon(center: Point, radius: Int, sides: Int, rotation: Int, hue: Int)",
+      "a regular polygon colored by HSL hue (0..360)",
+    ),
+    RefEntry(
       "Path(shape, start: Int, end: Int, thickness: Int)",
       "draws a shape between times `start` and `end`, in 1/10 s (end <= start draws it instantly)",
     ),

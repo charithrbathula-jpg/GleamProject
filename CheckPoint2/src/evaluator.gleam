@@ -30,6 +30,11 @@ pub type Constructor =
 pub const constructors: List(Constructor) = [
   #("Point", ["x", "y"]),
   #("Line", ["start", "end"]),
+  #("Circle", ["center", "radius"]),
+  #("Polygon", ["center", "radius", "sides", "rotation"]),
+  #("ColorLine", ["start", "end", "hue"]),
+  #("ColorCircle", ["center", "radius", "hue"]),
+  #("ColorPolygon", ["center", "radius", "sides", "rotation", "hue"]),
   #("Path", ["shape", "start", "end", "thickness"]),
 ]
 
@@ -107,48 +112,31 @@ fn eval(expr: Expr, env: Env) -> Result(Value, EvalError) {
     LiteralInt(n) -> Ok(VInt(n))
     LiteralList(elems, rest) -> eval_list(elems, rest, env)
     Call(fn_expr, operands) ->
-      // YOUR CODE HERE (replace the code below)
-      Error(errors.NotImplemented(
-        "Call("
-        <> string.inspect(fn_expr)
-        <> ", "
-        <> string.inspect(operands)
-        <> ")",
-      ))
+      case eval(fn_expr, env) {
+        Error(e) -> Error(e)
+        Ok(function) ->
+          case list.try_map(operands, fn(operand) { eval(operand, env) }) {
+            Error(e) -> Error(e)
+            Ok(args) -> apply(function, args)
+          }
+      }
     // Evaluate the expression v exactly once, then extend env to include
     // the name bound to its value; finally, evaluate the body of the let.
     Let(name, v, body) ->
       case eval(v, env) {
         Error(e) -> Error(e)
-        // YOUR CODE HERE (replace the code below)
-        Ok(value) ->
-          Error(errors.NotImplemented(
-            "let "
-            <> name
-            <> " = "
-            <> string.inspect(value)
-            <> " in "
-            <> string.inspect(body),
-          ))
+        Ok(value) -> eval(body, extend(env, [#(name, value)]))
       }
     Case(subject, arms) ->
-      // YOUR CODE HERE (replace the code below)
-      Error(errors.NotImplemented(
-        "Case("
-        <> string.inspect(subject)
-        <> ", "
-        <> string.inspect(arms)
-        <> ")",
-      ))
-    Lambda(params, body) ->
-      // YOUR CODE HERE (replace the code below)
-      Error(errors.NotImplemented(
-        "Lambda("
-        <> string.inspect(params)
-        <> ", "
-        <> string.inspect(body)
-        <> ")",
-      ))
+      case eval(subject, env) {
+        Error(e) -> Error(e)
+        Ok(value) ->
+          case find_arm(value, arms) {
+            Error(Nil) -> Error(errors.NoMatchingCase)
+            Ok(#(bindings, body)) -> eval(body, extend(env, bindings))
+          }
+      }
+    Lambda(params, body) -> Ok(VFunc(UserFn("lambda", params, body, env)))
     FieldAccess(record, field) ->
       case eval(record, env) {
         Error(e) -> Error(e)
@@ -167,19 +155,10 @@ fn eval_list(
 ) -> Result(Value, EvalError) {
   case list.try_map(elems, fn(e) { eval(e, env) }), rest {
     Error(e), _ -> Error(e)
-    // YOUR CODE HERE (replace the code below)
-    Ok(head), None ->
-      Error(errors.NotImplemented("list of " <> string.inspect(head)))
+    Ok(head), None -> Ok(VList(head))
     Ok(head), Some(r) ->
       case eval(r, env) {
-        // YOUR CODE HERE (replace the code below)
-        Ok(VList(tail)) ->
-          Error(errors.NotImplemented(
-            "list of "
-            <> string.inspect(head)
-            <> " then "
-            <> string.inspect(tail),
-          ))
+        Ok(VList(tail)) -> Ok(VList(list.append(head, tail)))
         Ok(other) ->
           Error(TypeError("`..` expects a list, got " <> describe(other)))
         Error(e) -> Error(e)
@@ -198,25 +177,9 @@ pub fn apply(f: Value, args: List(Value)) -> Result(Value, EvalError) {
         False -> Error(wrong_num_args(callable.name, wanted, list.length(args)))
         True ->
           case callable {
-            Builtin(_, _, run) ->
-              // YOUR CODE HERE (replace the code below)
-              Error(errors.NotImplemented(
-                "Builtin("
-                <> string.inspect(run)
-                <> ") with "
-                <> string.inspect(args),
-              ))
+            Builtin(_, _, run) -> run(args)
             UserFn(_, params, body, parent) ->
-              // YOUR CODE HERE (replace the code below)
-              Error(errors.NotImplemented(
-                "UserFn("
-                <> string.inspect(params)
-                <> ", "
-                <> string.inspect(body)
-                <> ", "
-                <> string.inspect(parent)
-                <> ")",
-              ))
+              eval(body, Local(dict.from_list(list.zip(params, args)), parent))
           }
       }
     }
@@ -254,16 +217,10 @@ fn get_field(v: Value, field: String) -> Result(Value, EvalError) {
 pub fn lookup(env: Env, name: String) -> Result(Value, EvalError) {
   case env {
     Local(bindings, parent) ->
-      // YOUR CODE HERE (replace the code below)
-      Error(errors.NotImplemented(
-        "lookup("
-        <> name
-        <> ") in Local("
-        <> string.inspect(dict.keys(bindings))
-        <> ", "
-        <> string.inspect(parent)
-        <> ")",
-      ))
+      case dict.get(bindings, name) {
+        Ok(value) -> Ok(value)
+        Error(Nil) -> lookup(parent, name)
+      }
     Global(bindings) ->
       case mutable_dict.get(bindings, name) {
         Ok(value) -> Ok(value)
@@ -299,7 +256,7 @@ fn match_pattern(
     PBool(b1), VBool(b2) if b1 == b2 -> Ok([])
     PInt(n1), VInt(n2) if n1 == n2 -> Ok([])
     PWildcard, _ -> Ok([])
-    // YOUR CODE HERE
+    PVar(name), _ -> Ok([#(name, value)])
     PList(elems, rest), VList(vs) -> match_list(elems, rest, vs)
     _, _ -> Error(Nil)
   }
@@ -314,12 +271,16 @@ fn match_list(
 ) -> Result(List(#(String, Value)), Nil) {
   case elems, rest, vs {
     [], None, [] -> Ok([])
-    // YOUR CODE HERE (replace the code below)
-    [], Some(x), _ -> {
-      let _ = x
-      Error(Nil)
-    }
-    // YOUR CODE HERE
+    [], Some(name), remaining -> Ok([#(name, VList(remaining))])
+    [pattern, ..patterns], _, [value, ..values] ->
+      case match_pattern(pattern, value) {
+        Error(Nil) -> Error(Nil)
+        Ok(bindings) ->
+          case match_list(patterns, rest, values) {
+            Error(Nil) -> Error(Nil)
+            Ok(other_bindings) -> Ok(list.append(bindings, other_bindings))
+          }
+      }
     _, _, _ -> Error(Nil)
   }
 }
