@@ -4,8 +4,11 @@ import builtins
 import drawing
 import editor
 import errors
+import examples
+import gleam/float
+import gleam/int
+import gleam/list
 import gleam/result
-import gleam/string
 import lustre
 import lustre/attribute as attr
 import lustre/effect.{type Effect}
@@ -13,6 +16,7 @@ import lustre/element.{type Element}
 import lustre/element/html
 import lustre/event
 import parser
+import render
 import shape.{type Path}
 
 /// Your app's public address, once you've deployed it in Problem 13, such as
@@ -38,12 +42,22 @@ pub type Model {
     source: String,
     // Whether the code editor is shown.
     code_open: Bool,
+    // Empty when the current drawing evaluated, otherwise the error text.
     output: String,
+    // The value passed to draw, in [0, 100].
+    shape_slider: Int,
+    // Playback rate. 1.0 is normal speed, 0 pauses, and negative plays backward.
+    speed: Float,
+    // The name of the drawing selected in the menu.
+    drawing: String,
   )
 }
 
 pub type Msg {
   SetCode(String)
+  SetShapeSlider(String)
+  SetSpeed(String)
+  SelectDrawing(String)
 
   // Layout controls
   ToggleCode
@@ -52,14 +66,29 @@ pub type Msg {
 // ── Init ───────────────────────────────────────────────────────────────────────
 
 pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
+  let #(name, source) = initial_drawing()
   #(
-    Model(source: "", code_open: True, output: ""),
+    Model(
+      source: source,
+      code_open: True,
+      output: "",
+      shape_slider: 50,
+      speed: 1.0,
+      drawing: name,
+    ),
     // Effects that happen automatically at the start go here.
     effect.batch([
-      editor.mount(default_code, SetCode),
-      effect.from(fn(dispatch) { dispatch(SetCode(default_code)) }),
+      editor.mount(source, SetCode),
+      effect.from(fn(dispatch) { dispatch(SetCode(source)) }),
     ]),
   )
+}
+
+fn initial_drawing() -> #(String, String) {
+  case examples.all {
+    [#(name, source), ..] -> #(name, source)
+    [] -> #("line", default_code)
+  }
 }
 
 // Parse and evaluate a draw function at the given shape-slider value, returning
@@ -81,20 +110,60 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     ToggleCode -> #(Model(..model, code_open: !model.code_open), effect.none())
 
     // After each keystroke in the editor, evaluate user code and report errors.
-    SetCode(text) ->
-      case run_source(10, text) {
-        // Parsed and evaluated: show the result.
-        Ok(paths) -> #(
-          Model(..model, output: string.inspect(paths), source: text),
-          effect.none(),
+    SetCode(text) -> present(model, text, model.shape_slider)
+
+    SetShapeSlider(text) ->
+      case int.parse(text) {
+        Ok(n) -> present(model, model.source, n)
+        Error(Nil) -> #(model, effect.none())
+      }
+
+    SetSpeed(text) ->
+      case float.parse(text) {
+        Ok(rate) -> #(
+          Model(..model, speed: rate),
+          effect.from(fn(_) { render.set_speed(rate) }),
         )
-        // Broken (parse or evaluation): show the error.
-        Error(msg) -> #(
-          Model(..model, output: msg, source: text),
-          effect.none(),
-        )
+        Error(Nil) -> #(model, effect.none())
+      }
+
+    SelectDrawing(name) ->
+      case list.key_find(examples.all, name) {
+        Error(Nil) -> #(model, effect.none())
+        Ok(source) -> {
+          let #(next, draw) =
+            present(Model(..model, drawing: name), source, model.shape_slider)
+          #(next, effect.batch([editor.mount(source, SetCode), draw]))
+        }
       }
   }
+}
+
+fn present(
+  model: Model,
+  source: String,
+  shape_slider: Int,
+) -> #(Model, Effect(Msg)) {
+  case run_source(shape_slider, source) {
+    Ok(paths) -> #(
+      Model(..model, source: source, shape_slider: shape_slider, output: ""),
+      show_drawing(paths),
+    )
+    Error(message) -> #(
+      Model(
+        ..model,
+        source: source,
+        shape_slider: shape_slider,
+        output: message,
+      ),
+      show_drawing([]),
+    )
+  }
+}
+
+fn show_drawing(paths: List(Path)) -> Effect(Msg) {
+  let rendered = list.map(paths, render.render_path(_, "#e8d8b0"))
+  effect.from(fn(_) { render.set_drawing(rendered) })
 }
 
 // ── View ──────────────────────────────────────────────────────────────────
@@ -120,8 +189,70 @@ pub fn view(model: Model) -> Element(Msg) {
 fn view_anim(model: Model) -> Element(Msg) {
   html.div([attr.class("canvas-area")], [
     view_reveal_code(model),
-    html.pre([attr.class("output")], [html.text(model.output)]),
+    html.div([attr.class("stage")], [
+      view_controls(model),
+      html.div([attr.class("canvas-frame")], [
+        html.canvas([
+          attr.id("animation-canvas"),
+          attr.class("canvas"),
+        ]),
+      ]),
+      view_error(model),
+    ]),
   ])
+}
+
+fn view_controls(model: Model) -> Element(Msg) {
+  html.div([attr.class("controls")], [
+    html.label([attr.class("control")], [
+      html.text("Drawing"),
+      html.select(
+        [
+          attr.attribute("data-test-id", "drawing-select"),
+          event.on_change(SelectDrawing),
+        ],
+        list.map(examples.all, fn(entry) {
+          let #(name, _source) = entry
+          html.option(
+            [attr.value(name), attr.selected(name == model.drawing)],
+            name,
+          )
+        }),
+      ),
+    ]),
+    html.label([attr.class("control")], [
+      html.text("Shape " <> int.to_string(model.shape_slider)),
+      html.input([
+        attr.type_("range"),
+        attr.min("0"),
+        attr.max("100"),
+        attr.step("1"),
+        attr.value(int.to_string(model.shape_slider)),
+        attr.attribute("data-test-id", "shape-slider"),
+        event.on_input(SetShapeSlider),
+      ]),
+    ]),
+    html.label([attr.class("control")], [
+      html.text("Speed " <> float.to_string(model.speed)),
+      html.input([
+        attr.type_("range"),
+        attr.min("-2"),
+        attr.max("3"),
+        attr.step("0.1"),
+        attr.value(float.to_string(model.speed)),
+        attr.attribute("data-test-id", "speed-slider"),
+        event.on_input(SetSpeed),
+      ]),
+    ]),
+  ])
+}
+
+fn view_error(model: Model) -> Element(Msg) {
+  case model.output {
+    "" -> element.none()
+    message ->
+      html.pre([attr.class("draw-error")], [html.text(message)])
+  }
 }
 
 // The button that brings the code column back, overlaid on the top-left of the
