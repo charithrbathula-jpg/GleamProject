@@ -1,0 +1,23 @@
+Introduce the extension (show the Animator app with the editor open)
+
+Explain that you extended the drawing language and UI while keeping Point, Line, and Path unchanged: new Circle and Polygon shapes, per-shape HSL color variants, a Glow toggle, a Replay button, and a kaleidoscope preset.
+
+Show new shapes and HSL colors (edit or show a snippet with Circle, Polygon, ColorLine, ColorCircle, ColorPolygon)
+
+Point out Circle(center, radius) and Polygon(center, radius, sides, rotation) for smooth circles and rotated regular polygons.
+Show ColorLine, ColorCircle, and ColorPolygon, which add an integer hue parameter so each path can have its own dynamic HSL color.
+Briefly tweak a sides or hue value in the editor to show live updates.
+
+Demo the kaleidoscope preset (select kaleidoscope from the Drawing dropdown and drag the shape slider)
+
+Explain that rings_loop generates concentric ColorPolygon rings and an outer ColorCircle controlled by shape_slider.
+Drag the slider back and forth to show the ring count, polygon sides, rotation, and HSL hues updating in real time.
+
+Demo Glow Mode and Replay (click Glow, then click Replay)
+
+Toggle Glow on to show the neon shadow-blur effect on the canvas matching each path's stroke color.
+Click Replay to reset the animation clock to zero and rewatch the paths draw in from the start.
+
+Wrap up (let kaleidoscope finish animating with Glow enabled)
+
+Mention that all existing presets (fan, square_spiral, string_art, tree) still work as before, and thank the viewer.
