@@ -93,4 +93,32 @@ fn branch(p: Point, d: Point, level: Int, depth: Int) -> List(Path) {
 }
 ",
   ),
+  #(
+    "kaleidoscope",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let rings = 6 + shape_slider / 15
+  let sides = 3 + shape_slider / 20
+  list.append(
+    rings_loop(0, rings, sides, shape_slider),
+    [Path(ColorCircle(Point(0, 0), 420, shape_slider * 3), 0, 20, 3)],
+  )
+}
+
+fn rings_loop(i: Int, n: Int, sides: Int, slider: Int) -> List(Path) {
+  case i >= n {
+    True -> []
+    False -> {
+      let r = 40 + i * 32
+      let rot = i * 15 + slider * 2
+      let hue = { i * 36 + slider * 3 } % 360
+      let t = i * 3
+      [
+        Path(ColorPolygon(Point(0, 0), r, sides, rot, hue), t, t + 10, 3),
+        ..rings_loop(i + 1, n, sides, slider)
+      ]
+    }
+  }
+}
+",
+  ),
 ]

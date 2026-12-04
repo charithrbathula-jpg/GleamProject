@@ -50,6 +50,8 @@ pub type Model {
     speed: Float,
     // The name of the drawing selected in the menu.
     drawing: String,
+    // Whether neon glow mode is enabled on the canvas.
+    glow: Bool,
   )
 }
 
@@ -58,6 +60,8 @@ pub type Msg {
   SetShapeSlider(String)
   SetSpeed(String)
   SelectDrawing(String)
+  ToggleGlow
+  Replay
 
   // Layout controls
   ToggleCode
@@ -75,6 +79,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       shape_slider: 50,
       speed: 1.0,
       drawing: name,
+      glow: False,
     ),
     // Effects that happen automatically at the start go here.
     effect.batch([
@@ -136,6 +141,16 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           #(next, effect.batch([editor.mount(source, SetCode), draw]))
         }
       }
+
+    ToggleGlow -> {
+      let next_glow = !model.glow
+      #(
+        Model(..model, glow: next_glow),
+        effect.from(fn(_) { render.set_glow(next_glow) }),
+      )
+    }
+
+    Replay -> #(model, effect.from(fn(_) { render.reset_clock() }))
   }
 }
 
@@ -244,6 +259,25 @@ fn view_controls(model: Model) -> Element(Msg) {
         event.on_input(SetSpeed),
       ]),
     ]),
+    html.button(
+      [
+        attr.class(case model.glow {
+          True -> "icon-btn active"
+          False -> "icon-btn"
+        }),
+        attr.attribute("title", "Toggle neon glow"),
+        event.on_click(ToggleGlow),
+      ],
+      [html.text("Glow")],
+    ),
+    html.button(
+      [
+        attr.class("icon-btn"),
+        attr.attribute("title", "Replay animation"),
+        event.on_click(Replay),
+      ],
+      [html.text("Replay")],
+    ),
   ])
 }
 

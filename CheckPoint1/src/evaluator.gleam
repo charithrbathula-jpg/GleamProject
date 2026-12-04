@@ -30,6 +30,11 @@ pub type Constructor =
 pub const constructors: List(Constructor) = [
   #("Point", ["x", "y"]),
   #("Line", ["start", "end"]),
+  #("Circle", ["center", "radius"]),
+  #("Polygon", ["center", "radius", "sides", "rotation"]),
+  #("ColorLine", ["start", "end", "hue"]),
+  #("ColorCircle", ["center", "radius", "hue"]),
+  #("ColorPolygon", ["center", "radius", "sides", "rotation", "hue"]),
   #("Path", ["shape", "start", "end", "thickness"]),
 ]
 

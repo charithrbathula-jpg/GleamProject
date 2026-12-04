@@ -9,7 +9,10 @@ import gleam/int
 import gleam/list
 import gleam/result
 import limits
-import shape.{type Path, type Point, type Shape, Line, Path, Point}
+import shape.{
+  type Path, type Point, type Shape, Circle, ColorCircle, ColorLine,
+  ColorPolygon, Line, Path, Point, Polygon,
+}
 
 /// Call the program's draw function on shape_slider, returning its list of
 /// paths or the evaluation error, so the app can show failures.
@@ -52,6 +55,41 @@ fn to_shape(v: Value) -> Result(Shape, EvalError) {
       use a <- result.try(to_point(start))
       use b <- result.try(to_point(end))
       Ok(Line(a, b))
+    }
+    VData("Circle", [center, VInt(radius)]) -> {
+      use c <- result.try(to_point(center))
+      Ok(Circle(c, int.to_float(int.max(0, radius))))
+    }
+    VData("Polygon", [center, VInt(radius), VInt(sides), VInt(rotation)]) -> {
+      use c <- result.try(to_point(center))
+      Ok(Polygon(
+        c,
+        int.to_float(int.max(0, radius)),
+        int.max(3, sides),
+        int.to_float(rotation),
+      ))
+    }
+    VData("ColorLine", [start, end, VInt(hue)]) -> {
+      use a <- result.try(to_point(start))
+      use b <- result.try(to_point(end))
+      Ok(ColorLine(a, b, hue))
+    }
+    VData("ColorCircle", [center, VInt(radius), VInt(hue)]) -> {
+      use c <- result.try(to_point(center))
+      Ok(ColorCircle(c, int.to_float(int.max(0, radius)), hue))
+    }
+    VData(
+      "ColorPolygon",
+      [center, VInt(radius), VInt(sides), VInt(rotation), VInt(hue)],
+    ) -> {
+      use c <- result.try(to_point(center))
+      Ok(ColorPolygon(
+        c,
+        int.to_float(int.max(0, radius)),
+        int.max(3, sides),
+        int.to_float(rotation),
+        hue,
+      ))
     }
     _ -> Error(BadDrawing("a Path's shape must be a recognized shape"))
   }

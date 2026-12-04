@@ -1,1 +1,10 @@
-Describe your extension(s) here before implementing them.
+This extension enhances the Animator with new geometric shape primitives, per-shape HSL coloring, and interactive canvas controls while preserving Point, Line, and Path unchanged.
+
+1. New Geometric Shapes and Color Variants:
+In addition to Line(start, end), draw programs can now construct Circle(center, radius) and Polygon(center, radius, sides, rotation) to render smooth circles and arbitrary-sided regular polygons rotated by a given angle in degrees. Each shape also has an HSL-colored counterpart—ColorLine(start, end, hue), ColorCircle(center, radius, hue), and ColorPolygon(center, radius, sides, rotation, hue)—allowing animations to assign vivid, dynamic rainbow or palette colors per path using integer hue values.
+
+2. Neon Glow Mode & Replay Controls:
+The web interface adds a Glow toggle button in the controls bar that activates a neon shadow-blur effect on the HTML5 canvas matching each path's stroke color, as well as a Replay button to restart the animation clock from zero at any time.
+
+3. Kaleidoscope Example:
+A new "kaleidoscope" preset is included in the Drawing selector, demonstrating rotating ColorPolygons, concentric ColorCircles, and radial ColorLines driven by the shape slider.

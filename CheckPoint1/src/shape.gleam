@@ -11,6 +11,17 @@ pub type Point {
 
 pub type Shape {
   Line(start: Point, end: Point)
+  Circle(center: Point, radius: Float)
+  Polygon(center: Point, radius: Float, sides: Int, rotation: Float)
+  ColorLine(start: Point, end: Point, hue: Int)
+  ColorCircle(center: Point, radius: Float, hue: Int)
+  ColorPolygon(
+    center: Point,
+    radius: Float,
+    sides: Int,
+    rotation: Float,
+    hue: Int,
+  )
 }
 
 pub type Path {
